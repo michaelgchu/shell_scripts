@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 SCRIPTNAME='Setup User RAMdisk'
-LAST_UPDATED='2026-10-06'
+LAST_UPDATED='2026-10-10'
 SCRIPT_AUTHOR="Michael G Chu, https://github.com/michaelgchu/"
 
 # -------------------------------
 # "Constants", Globals / Defaults
 # -------------------------------
 
-# foldersToSymlink : a colon-separated list of your $HOME directory folders to convert to symlinks pointing to RAMdisk locations. Add more as you please.
-# The whole Brave Browser folder is fresh every time with this setup - remove that entry if you don't want that
+# foldersToSymlink : a colon-separated list of your $HOME directory folders to convert to symlinks pointing to RAMdisk locations. Add more as you please. Descriptions of what's here:
+# .cache	: anything & everything stored to ~/.cache
+# .config/chromium/Default/Service Worker/CacheStorage	: at least part of Chromium's temp storage
+# .config/libreoffice/4/cache	: LibreOffice
+# .config/BraveSoftware/Brave-Browser	: if you want Brave Browser to be 100% fresh each bootup, this will do the trick
 foldersToSymlink='.cache:.config/chromium/Default/Service Worker/CacheStorage:.config/libreoffice/4/cache:.config/BraveSoftware/Brave-Browser'
 
 # Store each source folder into an element of an array
@@ -38,8 +41,8 @@ Additionally, a symlink 'ramdisk' gets created in your ~/Downloads/ folder.
 Requirements
 ============
 This script will establish links into the largest RAMdisk on your system.
-If your OS doesn't already have a RAMdisk, you can configure one by adding a
-line like the following into your  /etc/fstab  file:
+
+If your OS doesn't already have a RAMdisk, you can configure one by adding a line like the following into your  /etc/fstab  file:
 Ex. this line establishes a 4GB RAM disk at mount point /ramdisk:
 	myramdisk /ramdisk tmpfs defaults,noatime,nodev,mode=1777,size=4096M 0 0
 EOM
@@ -78,30 +81,19 @@ fi
 folderRD=$(echo "$available" | head -1 | awk '{ print $3 }' )
 test -n "$folderRD" || { echo 'Error getting RAMdisk from environment'; exit 1; }
 
-## Confirm there is exactly 1 RAMdisk entry in /etc/fstab
-#if [ $(grep --count -P '^[^#]+\stmpfs\s' /etc/fstab) -ne 1 ] ; then
-#	echo 'Your /etc/fstab does not have exactly 1 "tmpfs" entry. This script is not configured to handle that.'
-#	exit 1
-#fi
-## Get the mount point of the single defined RAMdisk
-## This search pattern should ignore any commented lines
-#folderRD=$(awk '/^[^#]/ { if ( $3 == "tmpfs" ) print $2 }' /etc/fstab)
-#test -n "$folderRD" || { echo 'Error getting RAMdisk from /etc/fstab'; exit 1; }
-
-echo "Found defined RAMdisk in /etc/fstab as: $folderRD"
+echo "Largest available RAMdisk: $folderRD"
 
 # Wait for the RAMdisk to get mounted
 echo "Waiting until the RAMdisk is mounted ..."
 while ! grep "${folderRD} tmpfs" /etc/mtab >/dev/null
 do
-	sleep 1
+	sleep 2
 done
 
 # Setting up folders in RAMdisk
 echo "Creating folders as needed in the RAMdisk at ${folderRD}/${USER} ..."
 mkdir --verbose --parents "${folderRD}/${USER}"
 chmod --verbose 700       "${folderRD}/${USER}"
-#mkdir --verbose --parents "${folderRD}/${USER}/"{.cache,.config/BraveSoftware/Brave-Browser,Downloads}
 for p in "${srcPaths[@]}"; do
 	mkdir --verbose --parents "${folderRD}/${USER}/${p}"
 done
@@ -111,7 +103,7 @@ mkdir --verbose --parents "${folderRD}/${USER}/Downloads"
 echo "Establishing symlinks to RAMdisk ..."
 for p in "${srcPaths[@]}"; do
 	if [ -L ~/"$p" ] ; then
-		echo "~/$p already exists as a symlink."
+		echo "Already exists as a symlink: ~/$p"
 	else
 		if [ -e ~/"$p" ] ; then
 			echo "~/$p exists and is not a symlink ..."
@@ -127,7 +119,7 @@ done
 
 # This one is different: ADD a symlink instead of REPLACING the original folder
 if [ -L ~/Downloads/ramdisk ] ; then
-	echo "~/Downloads/ramdisk already exists as a symlink."
+	echo "Already exists as a symlink: ~/Downloads/ramdisk"
 else
 	if [ -e ~/Downloads/ramdisk ] ; then
 		echo "~/Downloads/ramdisk exists and is not a symlink. Aborting."
