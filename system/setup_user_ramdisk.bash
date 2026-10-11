@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 SCRIPTNAME='Setup User RAMdisk'
-LAST_UPDATED='2025-01-17'
+LAST_UPDATED='2026-10-06'
 SCRIPT_AUTHOR="Michael G Chu, https://github.com/michaelgchu/"
 
 # -------------------------------
@@ -37,8 +37,9 @@ Additionally, a symlink 'ramdisk' gets created in your ~/Downloads/ folder.
 
 Requirements
 ============
-For this script to work, your  /etc/fstab  must have a single 'tmpfs' entry
-that establishes your RAM disk.
+This script will establish links into the largest RAMdisk on your system.
+If your OS doesn't already have a RAMdisk, you can configure one by adding a
+line like the following into your  /etc/fstab  file:
 Ex. this line establishes a 4GB RAM disk at mount point /ramdisk:
 	myramdisk /ramdisk tmpfs defaults,noatime,nodev,mode=1777,size=4096M 0 0
 EOM
@@ -67,14 +68,25 @@ fi
 # Force $USER variable, as it may not be available from cron
 USER=$(whoami)
 
-# Confirm there is exactly 1 RAMdisk entry in /etc/fstab
-if [ $(grep --count -P '^[^#]+\stmpfs\s' /etc/fstab) -ne 1 ] ; then
-	echo 'Your /etc/fstab does not have exactly 1 "tmpfs" entry. This script is not configured to handle that.'
+# Confirm there is at least 1 RAMdisk available. Sort it so biggest shows first
+available=$(df --output=source,size,target | grep --perl-regexp '^tmpfs\s' | sort --numeric-sort --reverse --field-separator=' ' --key=2)
+if [ -z "$available" ] ; then
+	echo 'Your system does does not appear to have any "tmpfs" file systems. This script is not configured to handle that.'
 	exit 1
 fi
-# Get the mount point of the single defined RAMdisk
-folderRD=$(awk '{ if ( $3 == "tmpfs" ) print $2 }' /etc/fstab)
-test -n "$folderRD" || { echo 'Error getting RAMdisk from /etc/fstab'; exit 1; }
+# Get the mount point of the largest RAMdisk
+folderRD=$(echo "$available" | head -1 | awk '{ print $3 }' )
+test -n "$folderRD" || { echo 'Error getting RAMdisk from environment'; exit 1; }
+
+## Confirm there is exactly 1 RAMdisk entry in /etc/fstab
+#if [ $(grep --count -P '^[^#]+\stmpfs\s' /etc/fstab) -ne 1 ] ; then
+#	echo 'Your /etc/fstab does not have exactly 1 "tmpfs" entry. This script is not configured to handle that.'
+#	exit 1
+#fi
+## Get the mount point of the single defined RAMdisk
+## This search pattern should ignore any commented lines
+#folderRD=$(awk '/^[^#]/ { if ( $3 == "tmpfs" ) print $2 }' /etc/fstab)
+#test -n "$folderRD" || { echo 'Error getting RAMdisk from /etc/fstab'; exit 1; }
 
 echo "Found defined RAMdisk in /etc/fstab as: $folderRD"
 
